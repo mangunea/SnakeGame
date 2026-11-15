@@ -1,25 +1,25 @@
 package io.github.some_example_name;
 
-import java.util.Random;
-
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import com.badlogic.gdx.utils.viewport.Viewport;
+import java.util.Random;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class Main extends ApplicationAdapter {
     SpriteBatch spriteBatch;
     FitViewport viewport;
-    OrthographicCamera hudCamera;
+    ScreenViewport uiViewport;
     BitmapFont font;
 
     //new sprite variable for head
@@ -81,6 +81,9 @@ public class Main extends ApplicationAdapter {
         //grid units
         viewport = new FitViewport(worldWidth, worldHeight);
 
+        //screen/pixel units for UI text
+        uiViewport = new ScreenViewport();
+
         apple = new Texture("apple.png");
         body = new Texture("body.png");
         head = new Texture("head.png");
@@ -104,10 +107,7 @@ public class Main extends ApplicationAdapter {
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, true); // true centers the camera
-        if (hudCamera != null) {
-            hudCamera.setToOrtho(false, Math.max(1, width), Math.max(1, height));
-            hudCamera.update();
-        }
+        uiViewport.update(width, height, true);
     }
 
     /**
@@ -235,27 +235,14 @@ public class Main extends ApplicationAdapter {
 
 
         spriteBatch.draw(background, offsetX, offsetY, gridWidth, gridHeight);
+
+        //draw each body sprite
         for (Sprite segment : snakeBody) {
             segment.draw(spriteBatch);
         }
 
-        for (Sprite apple : appleSprites) {
-            apple.draw(spriteBatch);
-        }
-
-        headSprite.draw(spriteBatch); //draw the head last so that it is on top of the body
-        spriteBatch.end();
-
-        //HUD drawing using pixels
-        spriteBatch.setProjectionMatrix(hudCamera.combined);
-        spriteBatch.begin();
-        font.draw(spriteBatch, "Score: " + score, 20f, Gdx.graphics.getHeight() - 20f);
-        if(gameOver) {
-            font.draw(spriteBatch, "Game Over! Press SPACE to restart.", 20f, Gdx.graphics.getHeight() / 2f);
-        }
         spriteBatch.end();
     }
-
     /**
      * RESTART Method
      * Reset the game to the starting state
@@ -353,5 +340,6 @@ public class Main extends ApplicationAdapter {
         head.dispose();
         background.dispose();
         font.dispose();
+
     }
 }
