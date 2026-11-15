@@ -25,14 +25,11 @@ public class Main extends ApplicationAdapter {
     //new sprite variable for head
     Sprite headSprite;
 
-    float targetWidth = 0;
-
     //load in textures
     private Texture apple;
     private Texture body;
     private Texture head;
     private Texture background;
-    public String lastKeyPressed; //chefck last key pressed for rotation
 
     //multiple apples array
     Array<Sprite> appleSprites;
@@ -41,7 +38,6 @@ public class Main extends ApplicationAdapter {
     //grid settings
     int offsetX = 1;
     int offsetY = 1;
-    private static final int tileSize = 8; //8 pixels
     private static final int gridHeight = 17; //17 grid
     private static final int gridWidth = 17;
 
@@ -53,12 +49,17 @@ public class Main extends ApplicationAdapter {
     float moveDelay = 0.2f;
     int dirX = 0;
     int dirY = -1; //starts by moving downwards
+    int nextDirX = 0; //next direction for the snake
+    int nextDirY = -1;
 
     //scoring
     int score = 0;
 
     //gameover
     boolean gameOver = false;
+
+    //randome reused for apple generation
+    private final Random random = new Random();
 
 
     /**
@@ -69,8 +70,6 @@ public class Main extends ApplicationAdapter {
     public void create() {
         spriteBatch = new SpriteBatch();
 
-        targetWidth = worldWidth * tileSize;
-
         font = new BitmapFont();
         font.getData().setScale(2f);
         font.setColor(Color.WHITE);
@@ -78,11 +77,6 @@ public class Main extends ApplicationAdapter {
         hudCamera = new OrthographicCamera();
         hudCamera.setToOrtho(false, Math.max(1, Gdx.graphics.getWidth()), Math.max(1, Gdx.graphics.getHeight()));
         hudCamera.update();
-
-        //for font
-        // font = new BitmapFont();
-        // font.getData().setScale(0.12f);
-        // layout = new GlyphLayout(font, "Score: 0", Color.WHITE, 200,1, false); //initial score
 
         //grid units
         viewport = new FitViewport(worldWidth, worldHeight);
@@ -133,40 +127,29 @@ public class Main extends ApplicationAdapter {
      * User input to control the objects
      */
     private void input() {
+        //after the game is over the only key that you can do is SPACE (aka restart)
+        if(gameOver) {
+            if(Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) restart();
+            return;
+        }
 
-        if(gameOver) return; //stops if game is over
-
-        float speed = 4f;
-        float delta = Gdx.graphics.getDeltaTime(); //curret delta for consistenycy
-
-        //when press right key
-        if(Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) && dirX != 1) {
-            dirY = 0;
-            dirX = 1;
-            headSprite.setRotation(90);
-            moveTimer = moveDelay; //prevents pause when changing direction
-        } //end of RIGHT
-
-        else if(Gdx.input.isKeyJustPressed(Input.Keys.LEFT) && dirX != -1) {
-            dirY = 0;
-            dirX = -1;
-            headSprite.setRotation(-90);
-            moveTimer = moveDelay;
-        } //end of LEFT
-
-        else if(Gdx.input.isKeyJustPressed(Input.Keys.UP) && dirY != 1) {
-            dirY = 1;
-            dirX = 0;
-            headSprite.setRotation(180);
-            moveTimer = moveDelay;
-        } //end of UP
-
-        else if(Gdx.input.isKeyJustPressed(Input.Keys.DOWN) && dirY != -1) {
-            dirY = -1;
-            dirX = 0;
-            headSprite.setRotation(0);
-            moveTimer = moveDelay;
-        } //end of DOWN
+        //make key blocked when moving in opposite direction otherwise the head can turn straight into its own head
+        if(Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) && dirX != -1) {
+            nextDirX = 1;
+            nextDirY = 0;
+        }
+        else if(Gdx.input.isKeyJustPressed(Input.Keys.LEFT) && dirX != 1) {
+            nextDirX = -1;
+            nextDirY = 0;
+        }
+        else if(Gdx.input.isKeyJustPressed(Input.Keys.UP) && dirY != -1) {
+            nextDirX = 0;
+            nextDirY = 1;
+        }
+        else if(Gdx.input.isKeyJustPressed(Input.Keys.DOWN) && dirY != 1) {
+            nextDirX = 0;
+            nextDirY = -1;
+        }
     }
 
     /**
@@ -177,64 +160,65 @@ public class Main extends ApplicationAdapter {
 
         if(gameOver) return;
 
-        float delta = Gdx.graphics.getDeltaTime();
-        moveTimer += delta;
+        //only count time when the user starts moving
+        moveTimer += Gdx.graphics.getDeltaTime();
+        if(moveTimer < moveDelay) return;
+        moveTimer -= moveDelay; //keep leftover time to make sure the snake moves at a constant speed
 
-        if(moveTimer >= moveDelay) {
+        //update the direction
+        dirX = nextDirX;
+        dirY = nextDirY;
 
-            //store previous posisionts of the head for the body
-            float prevX = headSprite.getX();
-            float prevY = headSprite.getY();
+        //rotate the head 
+        if(dirX == 1) headSprite.setRotation(90);
+        else if(dirX == -1) headSprite.setRotation(-90);
+        else if(dirY == 1) headSprite.setRotation(180);
+        else headSprite.setRotation(0);
 
-            //for perfect grid alignments
-            headSprite.setPosition(
-                Math.round(headSprite.getX() + dirX),
-                Math.round(headSprite.getY() + dirY)
-            );
+        //remember where the head is and move it one tile
+        float prevX = headSprite.getX();
+        float prevY = headSprite.getY();
+        headSprite.setPosition(Math.round(prevX) + dirX, Math.round(prevY) + dirY);
 
-            //make body follow the head
-            for (int i = 0; i < snakeBody.size; i++) {
-                Sprite segement = snakeBody.get(i);
-                float tempX = segement.getX();
-                float tempY = segement.getY();
-
-                segement.setPosition(prevX, prevY);
-                prevX = tempX;
-                prevY = tempY;
-            }
-
-            for( Sprite segment : snakeBody) {
-                if (headSprite.getX() == segment.getX() && headSprite.getY() == segment.getY()) {
-                    gameOver = true;
-                    break;
-                }
-            }
-            moveTimer = 0f;
+        //body follows the head
+        for (Sprite segment : snakeBody) {
+            float tx = segment.getX();
+            float ty = segment.getY();
+            segment.setPosition(prevX, prevY);
+            prevX = tx;
+            prevY = ty;
         }
 
-        //collision detection with the border
-        float x = headSprite.getX();
-        float y = headSprite.getY();
+        //head position as whole numbers
+        int hx = (int)headSprite.getX();
+        int hy = (int)headSprite.getY();
 
-        if (x < offsetX || x >= offsetX + gridWidth || y < offsetY || y>=offsetY + gridHeight) {
-            gameOver = true;
-            System.out.println("Game Over.");
-            //add in game over screen
+        //check the head collision with the walls
+        if(hx < offsetX || hx >= offsetX + gridWidth || hy < offsetY || hy >= offsetY + gridHeight) {
+            gameOver = true; //if it its true then they lose
+            return;
         }
 
-        //if X and Y coords of current apple and head match then remove the apple and create a new one
+        //check head collision with the body
+        for (Sprite segment : snakeBody) {
+            if (hx == (int)segment.getX() && hy == (int)segment.getY()) {
+                gameOver = true; //if its true then they lose
+                return;
+            }
+        }
+
+        //apple collision, remove the apple, add score and speed up the snake, spawn a new apple
         for (int i = appleSprites.size - 1; i >= 0; i--) {
-            Sprite apple = appleSprites.get(i);
-
-            //make sure both are integers not decimals
-            if((int)headSprite.getX() == (int)apple.getX() && (int)headSprite.getY() == (int)apple.getY()) {
+            Sprite a = appleSprites.get(i); //named "a" 
+            if(hx == (int)a.getX() && hy == (int)a.getY()) {
                 appleSprites.removeIndex(i); //remove eaten apple
                 score++; //add a point
+                moveDelay = Math.max(0.08f, 0.2f - score * 0.03f); //faster  with each apple eaten, but not too fast
                 addBodySegment(); // grow snake
                 createApple(); //create new
                 break;
-            } // end of if
-        } //end of for
+            }
+        }
     }
 
     /**
@@ -244,36 +228,66 @@ public class Main extends ApplicationAdapter {
     private void draw() {
         ScreenUtils.clear(Color.BLACK);
         viewport.apply();
-
+            
+        //world drawing using the grid units
         spriteBatch.setProjectionMatrix(viewport.getCamera().combined);
         spriteBatch.begin();
+
 
         spriteBatch.draw(background, offsetX, offsetY, gridWidth, gridHeight);
         for (Sprite segment : snakeBody) {
             segment.draw(spriteBatch);
         }
 
-        headSprite.draw(spriteBatch);
-
         for (Sprite apple : appleSprites) {
             apple.draw(spriteBatch);
         }
+
+        headSprite.draw(spriteBatch); //draw the head last so that it is on top of the body
         spriteBatch.end();
 
+        //HUD drawing using pixels
         spriteBatch.setProjectionMatrix(hudCamera.combined);
         spriteBatch.begin();
         font.draw(spriteBatch, "Score: " + score, 20f, Gdx.graphics.getHeight() - 20f);
+        if(gameOver) {
+            font.draw(spriteBatch, "Game Over! Press SPACE to restart.", 20f, Gdx.graphics.getHeight() / 2f);
+        }
         spriteBatch.end();
     }
+
+    /**
+     * RESTART Method
+     * Reset the game to the starting state
+     */
+    private void restart() {
+
+        //restart everything to the starting state
+        snakeBody.clear();
+        appleSprites.clear();
+        score = 0;
+        moveDelay = 0.2f;
+        moveTimer = 0f;
+
+        //start moving down again
+        dirX = nextDirX = 0;
+        dirY = nextDirY = -1;
+
+        //put the head back in the center
+        headSprite.setRotation(0);
+        headSprite.setPosition(offsetX + gridWidth / 2f, offsetY + gridHeight / 2f);
+
+        gameOver = false;
+        createApple(); //create a new apple
+
+    }
+
 
     /**
      * CREATEAPPLE Method
      * Apple size, position and logic here
      */
     private void createApple() {
-
-        //create random
-        Random random = new Random();
         int randomY = 0;
         int randomX = 0;
         boolean validPosition = false;
@@ -292,7 +306,8 @@ public class Main extends ApplicationAdapter {
 
             //check the body of snake positions
             for(Sprite segment : snakeBody) {
-                if(segment.getX() == randomX && segment.getY() == randomY) {
+                //check if the random position is the same as any of the snake body segments
+               if((int)segment.getX() == randomX && (int)segment.getY() == randomY) {
                     validPosition = false;
                     break;
                 } //end of if
