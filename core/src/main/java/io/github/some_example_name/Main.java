@@ -1,19 +1,19 @@
 package io.github.some_example_name;
 
+import java.util.Random;
+
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.Sprite;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
-import com.badlogic.gdx.utils.viewport.Viewport;
-import java.util.Random;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class Main extends ApplicationAdapter {
@@ -73,10 +73,6 @@ public class Main extends ApplicationAdapter {
         font = new BitmapFont();
         font.getData().setScale(2f);
         font.setColor(Color.WHITE);
-
-        hudCamera = new OrthographicCamera();
-        hudCamera.setToOrtho(false, Math.max(1, Gdx.graphics.getWidth()), Math.max(1, Gdx.graphics.getHeight()));
-        hudCamera.update();
 
         //grid units
         viewport = new FitViewport(worldWidth, worldHeight);
@@ -213,7 +209,7 @@ public class Main extends ApplicationAdapter {
             if(hx == (int)a.getX() && hy == (int)a.getY()) {
                 appleSprites.removeIndex(i); //remove eaten apple
                 score++; //add a point
-                moveDelay = Math.max(0.08f, 0.2f - score * 0.03f); //faster  with each apple eaten, but not too fast
+                moveDelay = Math.max(0.08f, 0.2f - score * 0.003f); //faster  with each apple eaten, but not too fast
                 addBodySegment(); // grow snake
                 createApple(); //create new
                 break;
@@ -239,6 +235,25 @@ public class Main extends ApplicationAdapter {
         //draw each body sprite
         for (Sprite segment : snakeBody) {
             segment.draw(spriteBatch);
+        }
+
+        //draw each apple sprite
+        for (Sprite a : appleSprites) {
+            a.draw(spriteBatch);
+        }
+
+        headSprite.draw(spriteBatch); //head last so it is on top of the body
+        spriteBatch.end();
+
+        //HUD drawing using screen pixels
+        uiViewport.apply();
+        spriteBatch.setProjectionMatrix(uiViewport.getCamera().combined);
+        spriteBatch.begin();
+
+        font.draw(spriteBatch, "Score: " + score, 20f, uiViewport.getWorldHeight() - 20f);
+
+        if (gameOver) {
+            font.draw(spriteBatch, "Game Over! Press SPACE to restart.", 20f, uiViewport.getWorldHeight() / 2f);
         }
 
         spriteBatch.end();
