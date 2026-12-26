@@ -22,8 +22,8 @@ I built this project to practise object-oriented design, debugging iteratively, 
 ### Run the game
 
 ```bash
-git clone <repository-url>
-cd <repository-folder>
+git clone https://github.com/mangunea/SnakeGame
+cd SnakeGame
 ./gradlew lwjgl3:run
 ```
 
